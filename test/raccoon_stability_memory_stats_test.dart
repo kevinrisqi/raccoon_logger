@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +11,7 @@ import 'package:raccoon/raccoon_interceptor.dart';
 import 'package:raccoon/raccoon_service.dart';
 import 'package:raccoon/utils/raccoon_parser.dart';
 import 'package:raccoon/view/components/raccoon_headers_widget.dart';
+import 'package:raccoon/view/components/raccoon_summary_header.dart';
 import 'package:raccoon/view/raccoon_detail_view.dart';
 import 'package:raccoon/view/raccoon_stats_view.dart';
 import 'package:raccoon/view/raccoon_view.dart';
@@ -359,6 +362,50 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('HTTP Call Detail'), findsOneWidget);
+    });
+
+    test('onResponse records binary Uint8List summary without calling toString',
+        () {
+      final service = RaccoonService();
+      final interceptor = RaccoonInterceptor();
+      final options = RequestOptions(path: 'https://example.com/file.pdf');
+      final reqHandler = _TrackingRequestHandler();
+      final resHandler = _TrackingResponseHandler();
+
+      interceptor.onRequest(options, reqHandler);
+      final bytes = Uint8List.fromList([1, 2, 3, 4, 5]);
+      interceptor.onResponse(
+        Response(requestOptions: options, statusCode: 200, data: bytes),
+        resHandler,
+      );
+
+      expect(resHandler.nextCalled, isTrue);
+      final call = service.calls.single;
+      expect(call.response?.status, 200);
+      expect(call.response?.size, 5);
+      expect(call.response?.body, '<binary 5 bytes>');
+    });
+
+    testWidgets(
+        'RaccoonSummaryHeader displays LOADING instead of ERROR when call is in-flight',
+        (tester) async {
+      final call = RaccoonHttpCall(
+        id: 4,
+        method: 'POST',
+        endpoint: '/pending',
+        uri: 'https://example.com/pending',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RaccoonSummaryHeader(call: call),
+          ),
+        ),
+      );
+
+      expect(find.text('LOADING • POST'), findsOneWidget);
+      expect(find.text('ERROR • POST'), findsNothing);
     });
   });
 }

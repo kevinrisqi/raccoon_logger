@@ -94,19 +94,11 @@ class RaccoonInterceptor extends InterceptorsWrapper with RaccoonAdapter {
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
     try {
-      var httpResponse = RaccoonHttpResponse();
-
-      if (response.data == null) {
-        httpResponse = httpResponse.copyWith(
-          body: "",
-          size: 0,
-        );
-      } else {
-        httpResponse = httpResponse.copyWith(
-          body: response.data,
-          size: utf8.encode(response.data.toString()).length,
-        );
-      }
+      final extracted = _extractBodyAndSize(response.data);
+      var httpResponse = RaccoonHttpResponse(
+        body: extracted.body,
+        size: extracted.size,
+      );
 
       final headers = <String, String>{};
 
@@ -159,21 +151,12 @@ class RaccoonInterceptor extends InterceptorsWrapper with RaccoonAdapter {
         );
         service.addResponse(httpResponse, requestId);
       } else {
+        final extracted = _extractBodyAndSize(response.data);
         httpResponse = httpResponse.copyWith(
           status: response.statusCode,
+          body: extracted.body,
+          size: extracted.size,
         );
-
-        if (response.data == null) {
-          httpResponse = httpResponse.copyWith(
-            body: "",
-            size: 0,
-          );
-        } else {
-          httpResponse = httpResponse.copyWith(
-            body: response.data,
-            size: utf8.encode(response.data.toString()).length,
-          );
-        }
 
         final headers = <String, String>{};
 
@@ -192,8 +175,27 @@ class RaccoonInterceptor extends InterceptorsWrapper with RaccoonAdapter {
       }
     } catch (e) {
       debugPrint("ERROR ON ERROR $e");
+      try {
+        service.addResponse(
+          RaccoonHttpResponse(
+            status: err.response?.statusCode ?? -1,
+            body: "Failed to capture error: $e",
+          ),
+          err.requestOptions.hashCode,
+        );
+      } catch (_) {}
     }
 
     return handler.next(err);
+  }
+
+  static ({dynamic body, int size}) _extractBodyAndSize(dynamic data) {
+    if (data == null) {
+      return (body: "", size: 0);
+    }
+    if (data is List<int>) {
+      return (body: "<binary ${data.length} bytes>", size: data.length);
+    }
+    return (body: data, size: utf8.encode(data.toString()).length);
   }
 }

@@ -16,7 +16,11 @@ class RaccoonSummaryHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLoading = call.response == null && call.error == null;
     final statusCode = call.response?.status ?? -1;
+    final statusLabel = isLoading
+        ? 'LOADING'
+        : (statusCode == -1 ? 'ERROR' : '$statusCode');
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -24,11 +28,11 @@ class RaccoonSummaryHeader extends StatelessWidget {
         children: [
           // Status and Method
           Text(
-            '${statusCode == -1 ? 'ERROR' : statusCode} • ${call.method}',
+            '$statusLabel • ${call.method}',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: _getStatusColor(statusCode),
+              color: isLoading ? Colors.blueGrey : _getStatusColor(statusCode),
             ),
           ),
           const SizedBox(width: 12),
