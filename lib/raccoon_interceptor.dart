@@ -123,6 +123,15 @@ class RaccoonInterceptor extends InterceptorsWrapper with RaccoonAdapter {
       service.addResponse(httpResponse, response.requestOptions.hashCode);
     } catch (e) {
       debugPrint("ERROR ON RESPONSE $e");
+      try {
+        service.addResponse(
+          RaccoonHttpResponse(
+            status: response.statusCode ?? -1,
+            body: "Failed to capture response: $e",
+          ),
+          response.requestOptions.hashCode,
+        );
+      } catch (_) {}
     }
 
     return handler.next(response);
@@ -130,60 +139,61 @@ class RaccoonInterceptor extends InterceptorsWrapper with RaccoonAdapter {
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
-    var httpError = RaccoonHttpError(
-      error: err.toString(),
-    );
-
-    if (err is Error) {
-      final basicError = err as Error;
-      httpError = httpError.copyWith(
-        stackTrace: basicError.stackTrace,
-      );
-    }
-
-    service.addError(httpError, err.requestOptions.hashCode);
-
-    var httpResponse = RaccoonHttpResponse(
-      time: DateTime.now(),
-    );
-
-    if (err.response == null) {
-      httpResponse = httpResponse.copyWith(
-        status: -1,
-      );
-      service.addResponse(httpResponse, err.requestOptions.hashCode);
-    } else {
-      httpResponse = httpResponse.copyWith(
-        status: err.response?.statusCode,
+    try {
+      final requestId = err.requestOptions.hashCode;
+      final httpError = RaccoonHttpError(
+        error: err.toString(),
+        stackTrace: err.stackTrace,
       );
 
-      if (err.response!.data == null) {
+      service.addError(httpError, requestId);
+
+      var httpResponse = RaccoonHttpResponse(
+        time: DateTime.now(),
+      );
+
+      final response = err.response;
+      if (response == null) {
         httpResponse = httpResponse.copyWith(
-          body: "",
-          size: 0,
+          status: -1,
         );
+        service.addResponse(httpResponse, requestId);
       } else {
         httpResponse = httpResponse.copyWith(
-          body: err.response?.data,
-          size: utf8.encode(err.response!.data.toString()).length,
+          status: response.statusCode,
+        );
+
+        if (response.data == null) {
+          httpResponse = httpResponse.copyWith(
+            body: "",
+            size: 0,
+          );
+        } else {
+          httpResponse = httpResponse.copyWith(
+            body: response.data,
+            size: utf8.encode(response.data.toString()).length,
+          );
+        }
+
+        final headers = <String, String>{};
+
+        response.headers.forEach((header, values) {
+          headers[header] = values.toString();
+        });
+
+        httpResponse = httpResponse.copyWith(
+          headers: headers,
+        );
+
+        service.addResponse(
+          httpResponse,
+          requestId,
         );
       }
-
-      final headers = <String, String>{};
-
-      err.response!.headers.forEach((header, values) {
-        headers[header] = values.toString();
-      });
-
-      httpResponse = httpResponse.copyWith(
-        headers: headers,
-      );
-
-      service.addResponse(
-        httpResponse,
-        err.response!.requestOptions.hashCode,
-      );
+    } catch (e) {
+      debugPrint("ERROR ON ERROR $e");
     }
+
     return handler.next(err);
   }
 }

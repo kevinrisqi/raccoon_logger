@@ -4,7 +4,7 @@ import 'package:raccoon/model/raccoon_http_call.dart';
 import 'package:raccoon/view/components/raccoon_row_widget.dart';
 import 'package:raccoon/view/components/raccoon_summary_header.dart';
 
-class RaccoonHeadersWidget extends StatelessWidget {
+class RaccoonHeadersWidget extends StatefulWidget {
   const RaccoonHeadersWidget({
     super.key,
     required this.call,
@@ -17,14 +17,39 @@ class RaccoonHeadersWidget extends StatelessWidget {
   final bool isReplaying;
 
   @override
+  State<RaccoonHeadersWidget> createState() => _RaccoonHeadersWidgetState();
+}
+
+class _RaccoonHeadersWidgetState extends State<RaccoonHeadersWidget> {
+  late final ExpandableController _generalController;
+
+  @override
+  void initState() {
+    super.initState();
+    _generalController = ExpandableController(initialExpanded: true);
+  }
+
+  @override
+  void dispose() {
+    _generalController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    var requestHeader = call.request!.headers.entries
+    final call = widget.call;
+    final requestHeader = (call.request?.headers ?? const <String, String>{})
+        .entries
         .map((entry) => {entry.key: entry.value})
         .toList();
 
-    var responseHeader = call.response!.headers.entries
+    final responseHeader = (call.response?.headers ?? const <String, String>{})
+        .entries
         .map((entry) => {entry.key: entry.value})
         .toList();
+
+    final formDataFields = call.request?.formDataFields ?? const [];
+    final formDataFiles = call.request?.formDataFiles ?? const [];
 
     return SingleChildScrollView(
       child: Column(
@@ -32,8 +57,8 @@ class RaccoonHeadersWidget extends StatelessWidget {
           // Summary Header
           RaccoonSummaryHeader(
             call: call,
-            onReplay: onReplay,
-            isReplaying: isReplaying,
+            onReplay: widget.onReplay,
+            isReplaying: widget.isReplaying,
           ),
           // Rest of the content
           Padding(
@@ -41,7 +66,7 @@ class RaccoonHeadersWidget extends StatelessWidget {
             child: Column(
               children: [
                 ExpandablePanel(
-                  controller: ExpandableController(initialExpanded: true),
+                  controller: _generalController,
                   theme: const ExpandableThemeData(
                     headerAlignment: ExpandablePanelHeaderAlignment.center,
                   ),
@@ -68,7 +93,7 @@ class RaccoonHeadersWidget extends StatelessWidget {
                       const SizedBox(height: 8),
                       RaccoonRowWidget(
                         title: "Status Code",
-                        body: "${call.response?.status}",
+                        body: call.response?.status?.toString() ?? '-',
                       ),
                     ],
                   ),
@@ -133,7 +158,7 @@ class RaccoonHeadersWidget extends StatelessWidget {
                     },
                   ),
                 ),
-                if ((call.request?.formDataFields ?? []).isNotEmpty) ...[
+                if (formDataFields.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   ExpandablePanel(
                     theme: const ExpandableThemeData(
@@ -151,9 +176,9 @@ class RaccoonHeadersWidget extends StatelessWidget {
                       primary: false,
                       padding: EdgeInsets.zero,
                       shrinkWrap: true,
-                      itemCount: call.request!.formDataFields!.length,
+                      itemCount: formDataFields.length,
                       itemBuilder: (context, index) {
-                        var map = call.request!.formDataFields![index];
+                        var map = formDataFields[index];
                         return RaccoonRowWidget(
                           title: map.name,
                           body: map.value,
@@ -165,7 +190,7 @@ class RaccoonHeadersWidget extends StatelessWidget {
                     ),
                   ),
                 ],
-                if ((call.request?.formDataFiles ?? []).isNotEmpty) ...[
+                if (formDataFiles.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   ExpandablePanel(
                     theme: const ExpandableThemeData(
@@ -183,9 +208,9 @@ class RaccoonHeadersWidget extends StatelessWidget {
                       primary: false,
                       padding: EdgeInsets.zero,
                       shrinkWrap: true,
-                      itemCount: call.request!.formDataFiles!.length,
+                      itemCount: formDataFiles.length,
                       itemBuilder: (context, index) {
-                        var map = call.request!.formDataFiles![index];
+                        var map = formDataFiles[index];
                         return RaccoonRowWidget(
                           title: map.fileName ?? "",
                           body: map.contentType,

@@ -95,6 +95,9 @@ class RaccoonService extends ChangeNotifier {
   /// Get the configured Dio instance for replaying requests.
   Dio? get dioInstance => _dioInstance;
 
+  /// Maximum number of HTTP calls kept; the oldest are dropped first.
+  static const int maxCalls = 250;
+
   final List<RaccoonHttpCall> _calls = <RaccoonHttpCall>[];
 
   final ValueNotifier<bool> _isInspectorOpenedNotifier =
@@ -112,6 +115,9 @@ class RaccoonService extends ChangeNotifier {
 
   void addCall(RaccoonHttpCall call) {
     _calls.add(call);
+    if (_calls.length > maxCalls) {
+      _calls.removeRange(0, _calls.length - maxCalls);
+    }
     notifyListeners();
   }
 
@@ -122,7 +128,11 @@ class RaccoonService extends ChangeNotifier {
     if (index != -1) {
       final seed = _calls[index];
       final int duration = res.time.difference(seed.createdTime).inMilliseconds;
-      _calls[index] = seed.copyWith(response: res, duration: duration);
+      _calls[index] = seed.copyWith(
+        response: res,
+        duration: duration,
+        loading: false,
+      );
       notifyListeners();
     } else {
       log('No call found with id $requestId to update the response.');
@@ -137,7 +147,11 @@ class RaccoonService extends ChangeNotifier {
       final seed = _calls[index];
       final int duration =
           DateTime.now().difference(seed.createdTime).inMilliseconds;
-      _calls[index] = seed.copyWith(error: error, duration: duration);
+      _calls[index] = seed.copyWith(
+        error: error,
+        duration: duration,
+        loading: false,
+      );
       notifyListeners();
     } else {
       log('No call found with id $requestId to update the response.');

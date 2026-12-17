@@ -389,20 +389,18 @@ class RaccoonStatsView extends StatelessWidget {
       final statusCode = call.response?.status;
       if (statusCode != null) {
         final status = statusCode.toString();
-        statusCodeDistribution[status] = (statusCodeDistribution[status] ?? 0) + 1;
-
-        // Success/Error counts
-        if (statusCode >= 200 && statusCode < 300) {
-          successCount++;
-        } else if (statusCode >= 400) {
-          errorCount++;
-        }
-
+        statusCodeDistribution[status] =
+            (statusCodeDistribution[status] ?? 0) + 1;
         completedCalls.add(call);
       }
 
-      if (call.error != null) {
+      // Count each call as error at most once
+      final isError = call.error != null ||
+          (statusCode != null && (statusCode >= 400 || statusCode < 0));
+      if (isError) {
         errorCount++;
+      } else if (statusCode != null && statusCode >= 200 && statusCode < 300) {
+        successCount++;
       }
 
       // Methods

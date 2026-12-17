@@ -10,39 +10,50 @@ class RaccoonParser {
   static const JsonEncoder _encoder = JsonEncoder.withIndent('  ');
 
   static String generateCurlCommand(RequestOptions options) {
-    final curl = StringBuffer();
-    curl.write("curl -X ${options.method}");
+    try {
+      final curl = StringBuffer();
+      curl.write("curl -X ${options.method}");
 
-    // Add headers
-    options.headers.forEach((key, value) {
-      curl.write(' -H "$key: $value"');
-    });
+      // Add headers
+      options.headers.forEach((key, value) {
+        curl.write(' -H "$key: $value"');
+      });
 
-    // Handle FormData
-    if (options.data is FormData) {
-      final formData = options.data as FormData;
+      // Handle FormData
+      if (options.data is FormData) {
+        final formData = options.data as FormData;
 
-      // Add fields
-      for (var field in formData.fields) {
-        curl.write(' --form "${field.key}=${field.value}"');
+        // Add fields
+        for (var field in formData.fields) {
+          curl.write(' --form "${field.key}=${field.value}"');
+        }
+
+        // Add files
+        for (var file in formData.files) {
+          curl.write(' --form "${file.key}=@${file.value.filename}"');
+        }
+      } else if (options.data != null) {
+        // Handle other data types
+        String data;
+        if (options.data is Map) {
+          try {
+            data = jsonEncode(options.data);
+          } catch (_) {
+            data = options.data.toString();
+          }
+        } else {
+          data = options.data.toString();
+        }
+        curl.write(" -d '${data.replaceAll("'", "\\'")}'");
       }
 
-      // Add files
-      for (var file in formData.files) {
-        curl.write(' --form "${file.key}=@${file.value.filename}"');
-      }
-    } else if (options.data != null) {
-      // Handle other data types
-      final data = options.data is Map
-          ? jsonEncode(options.data)
-          : options.data.toString();
-      curl.write(" -d '${data.replaceAll("'", "\\'")}'");
+      // Add URL
+      curl.write(' "${options.uri}"');
+
+      return curl.toString();
+    } catch (_) {
+      return '';
     }
-
-    // Add URL
-    curl.write(' "${options.uri}"');
-
-    return curl.toString();
   }
 
   /// Formats body based on [contentType]. If body is null it will return

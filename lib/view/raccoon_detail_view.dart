@@ -188,7 +188,7 @@ class _RaccoonDetailViewState extends State<RaccoonDetailView> {
         ),
         floatingActionButton: FloatingActionButton(
           onPressed: () => Clipboard.setData(
-            ClipboardData(text: widget.call.request!.curl),
+            ClipboardData(text: widget.call.request?.curl ?? ''),
           ),
           child: const Icon(
             Icons.copy,

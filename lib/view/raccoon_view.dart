@@ -223,13 +223,11 @@ class _RaccoonViewState extends State<RaccoonView> {
                           color: call.error != null ? Colors.red : Colors.green,
                         ),
                       ),
-                onTap: call.response?.status == null
-                    ? null
-                    : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => RaccoonDetailView(call: call),
-                          ),
-                        ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => RaccoonDetailView(call: call),
+                  ),
+                ),
               );
             },
             separatorBuilder: (BuildContext context, int index) {
